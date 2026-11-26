@@ -236,6 +236,62 @@ export function EmployeeReviewModal({
     setSavingMissing(null);
   };
 
+  const handleUndoAdjust = async (day: DayWithPunches) => {
+    if (!confirm('Anular o ajuste deste dia? As batidas manuais serão removidas e o dia volta ao estado original.')) return;
+    setSavingMissing(day.work_date);
+    setEditingDay(null);
+    const dayStart = `${day.work_date}T00:00:00`;
+    const dayEnd = `${day.work_date}T23:59:59`;
+    const { error: delErr } = await supabase
+      .from('time_punches')
+      .delete()
+      .eq('employee_id', employeeId)
+      .eq('unidade', 'ajuste-manual')
+      .gte('punched_at', dayStart)
+      .lte('punched_at', dayEnd);
+    if (delErr) {
+      toast({ title: 'Erro ao anular', description: delErr.message, variant: 'destructive' });
+      setSavingMissing(null);
+      return;
+    }
+    const { data: fresh } = await supabase
+      .from('time_punches')
+      .select('punch_type, punched_at')
+      .eq('employee_id', employeeId)
+      .gte('punched_at', dayStart)
+      .lte('punched_at', dayEnd)
+      .order('punched_at', { ascending: true });
+    let err: { message: string } | null = null;
+    if (!day.isMissing && day.id) {
+      if (!fresh || fresh.length === 0) {
+        const { error } = await supabase.from('timesheets_daily').delete().eq('id', day.id);
+        err = error;
+      } else {
+        const by = new Map<string, string>();
+        fresh.forEach(p => by.set(p.punch_type, p.punched_at!));
+        const hm = (iso?: string) => iso ? format(new Date(iso), 'HH:mm') : '';
+        const { worked, breaks } = calculateMinutesFromTimes(hm(by.get('entrada')), hm(by.get('saida')), hm(by.get('intervalo_inicio')), hm(by.get('intervalo_fim')));
+        const expected = await getExpectedMinutesForDate(employeeId, day.work_date);
+        const complete = by.has('entrada') && by.has('saida');
+        const { error } = await supabase.from('timesheets_daily').update({
+          status: (complete ? 'ok' : 'pendente') as any,
+          notes: null,
+          first_punch_at: by.get('entrada') || fresh[0].punched_at,
+          last_punch_at: by.get('saida') || null,
+          worked_minutes: worked,
+          break_minutes: breaks,
+          expected_minutes: expected,
+          balance_minutes: worked - expected,
+        }).eq('id', day.id);
+        err = error;
+      }
+    }
+    if (err) toast({ title: 'Erro ao anular', description: err.message, variant: 'destructive' });
+    else toast({ title: 'Ajuste anulado' });
+    loadDays();
+    setSavingMissing(null);
+  };
+
   const startEdit = (day: DayWithPunches) => {
     const entrada = day.punches.find(p => p.punch_type === 'entrada');
     const intInicio = day.punches.find(p => p.punch_type === 'intervalo_inicio');
@@ -605,6 +661,12 @@ export function EmployeeReviewModal({
                                 <X className="w-3 h-3" />
                               </Button>
                             </div>
+                            <div className="flex gap-1 justify-center flex-wrap">
+                              <Button size="sm" variant="outline" className="h-6 text-[10px] px-1.5" onClick={() => { setEditingDay(null); handleMarkMissingDay(d, 'abono'); }}>Abonar</Button>
+                              {!d.isMissing && (
+                                <Button size="sm" variant="outline" className="h-6 text-[10px] px-1.5" onClick={() => handleUndoAdjust(d)}>Anular</Button>
+                              )}
+                            </div>
                           </div>
                         ) : showResolution ? (
                           savingMissing === d.work_date ? (
@@ -648,9 +710,24 @@ export function EmployeeReviewModal({
                             </div>
                           )
                         ) : !isReadOnly && !d.isMissing ? (
-                          <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => startEdit(d)}>
-                            <Pencil className="w-3 h-3" />
-                          </Button>
+                          savingMissing === d.work_date ? (
+                            <Loader2 className="w-4 h-4 animate-spin mx-auto" />
+                          ) : (
+                            <div className="flex gap-1 justify-center flex-wrap">
+                              <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => startEdit(d)} title="Editar horários">
+                                <Pencil className="w-3 h-3" />
+                              </Button>
+                              {d.status !== 'abono' && (
+                                <Button size="sm" variant="outline" className="h-7 text-xs px-2" onClick={() => handleMarkMissingDay(d, 'abono')}>Abonar</Button>
+                              )}
+                              {d.status !== 'falta' && (
+                                <Button size="sm" variant="outline" className="h-7 text-xs px-2" onClick={() => handleMarkMissingDay(d, 'falta')}>Falta</Button>
+                              )}
+                              {(d.status === 'ajustado' || d.status === 'abono' || d.status === 'falta') && (
+                                <Button size="sm" variant="outline" className="h-7 text-xs px-2" onClick={() => handleUndoAdjust(d)} title="Remove batidas manuais e volta ao original">Anular</Button>
+                              )}
+                            </div>
+                          )
                         ) : null}
                       </TableCell>
                     </TableRow>
