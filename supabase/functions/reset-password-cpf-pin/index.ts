@@ -16,16 +16,10 @@ serve(async (req) => {
     const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
     const supabase = createClient(supabaseUrl, serviceKey);
 
-    const { cpf_hash, pin, new_password } = await req.json();
+    const { cpf_hash, pin, redirect_to } = await req.json();
 
-    if (!cpf_hash || !pin || !new_password) {
+    if (!cpf_hash || !pin || typeof cpf_hash !== 'string' || typeof pin !== 'string') {
       return new Response(JSON.stringify({ error: 'Dados incompletos.' }), {
-        status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
-    }
-
-    if (new_password.length < 6) {
-      return new Response(JSON.stringify({ error: 'Senha deve ter no mínimo 6 caracteres.' }), {
         status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
     }
@@ -63,17 +57,26 @@ serve(async (req) => {
       });
     }
 
-    // Update password via admin API
-    const { error: updateError } = await supabase.auth.admin.updateUserById(
-      employee.auth_user_id,
-      { password: new_password }
-    );
-
-    if (updateError) {
-      throw updateError;
+    // Never change the password directly: send a recovery link to the e-mail
+    // registered on the account, so only the owner of that inbox can reset it.
+    const { data: authUser } = await supabase.auth.admin.getUserById(employee.auth_user_id);
+    const email = authUser?.user?.email;
+    if (!email) {
+      return new Response(JSON.stringify({ error: 'Conta sem e-mail cadastrado. Procure o RH.' }), {
+        status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
     }
+    let safeRedirect: string | undefined;
+    try {
+      if (typeof redirect_to === 'string' && new URL(redirect_to).protocol === 'https:') safeRedirect = redirect_to;
+    } catch { /* ignore */ }
+    const anon = createClient(supabaseUrl, Deno.env.get('SUPABASE_ANON_KEY')!);
+    const { error: mailError } = await anon.auth.resetPasswordForEmail(email, safeRedirect ? { redirectTo: safeRedirect } : undefined);
+    if (mailError) throw mailError;
 
-    return new Response(JSON.stringify({ success: true, employee_name: employee.nome }), {
+    const [user, domain] = email.split('@');
+    const masked = `${user.slice(0, 2)}***@${domain}`;
+    return new Response(JSON.stringify({ success: true, email_masked: masked }), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });
   } catch (error) {

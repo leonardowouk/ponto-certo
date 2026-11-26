@@ -35,8 +35,15 @@ interface ExtraData {
   cpf: string;
 }
 
-// Para demo, usamos um device_secret fixo. Em produção, seria configurado no tablet.
-const DEVICE_SECRET = 'demo-device-secret-123';
+// O código do dispositivo é configurado uma vez em cada tablet e fica salvo só nele.
+const DEVICE_SECRET_KEY = 'kiosk_device_secret';
+const getDeviceSecret = () => localStorage.getItem(DEVICE_SECRET_KEY) || '';
+const checkDeviceRevoked = (msg?: string) => {
+  if (msg === 'Dispositivo não autorizado' || msg === 'Dispositivo inválido') {
+    localStorage.removeItem(DEVICE_SECRET_KEY);
+    window.location.reload();
+  }
+};
 const UNIDADE = 'Matriz';
 const INACTIVITY_TIMEOUT = 60000; // 60 segundos
 
@@ -51,6 +58,41 @@ const stepToNumber: Record<Step, number> = {
 };
 
 export default function KioskPage() {
+  const [deviceReady, setDeviceReady] = useState(() => !!getDeviceSecret());
+  if (!deviceReady) return <KioskDeviceSetup onDone={() => setDeviceReady(true)} />;
+  return <KioskMain />;
+}
+
+function KioskDeviceSetup({ onDone }: { onDone: () => void }) {
+  const [code, setCode] = useState('');
+  return (
+    <div className="h-screen flex items-center justify-center bg-background p-6">
+      <form
+        className="w-full max-w-sm space-y-4 rounded-xl border bg-card p-6"
+        onSubmit={e => {
+          e.preventDefault();
+          if (code.trim().length < 16) return;
+          localStorage.setItem(DEVICE_SECRET_KEY, code.trim());
+          onDone();
+        }}
+      >
+        <h1 className="text-xl font-semibold text-foreground">Configurar totem</h1>
+        <p className="text-sm text-muted-foreground">Digite o código do dispositivo fornecido pelo administrador. Só precisa ser feito uma vez neste tablet.</p>
+        <input
+          type="password"
+          value={code}
+          onChange={e => setCode(e.target.value)}
+          className="w-full h-12 rounded-md border border-input bg-background px-3 text-foreground"
+          placeholder="Código do dispositivo"
+          autoFocus
+        />
+        <button type="submit" className="w-full h-12 rounded-md bg-primary text-primary-foreground font-medium">Salvar</button>
+      </form>
+    </div>
+  );
+}
+
+function KioskMain() {
   const [step, setStep] = useState<Step>('cpf');
   const [cpf, setCPF] = useState('');
   const [validatedPin, setValidatedPin] = useState('');
@@ -126,7 +168,7 @@ export default function KioskPage() {
         body: {
           cpf_hash: cpfHash,
           pin,
-          device_secret: DEVICE_SECRET,
+          device_secret: getDeviceSecret(),
           action: 'validate',
         },
       });
@@ -138,6 +180,7 @@ export default function KioskPage() {
       }
 
       if (!data.success) {
+        checkDeviceRevoked(data.message);
         setPinError(data.message || 'Credenciais inválidas');
         return;
       }
@@ -165,7 +208,7 @@ export default function KioskPage() {
         body: {
           cpf_hash: cpfHash,
           pin: validatedPin,
-          device_secret: DEVICE_SECRET,
+          device_secret: getDeviceSecret(),
           action: 'admin_login',
         },
       });
@@ -241,7 +284,7 @@ export default function KioskPage() {
       const { data, error } = await supabase.functions.invoke('ponto-validate', {
         body: {
           cpf_hash: cpfHash,
-          device_secret: DEVICE_SECRET,
+          device_secret: getDeviceSecret(),
           unidade: UNIDADE,
           selfie_image: imageData,
           action: 'punch',
@@ -296,7 +339,7 @@ export default function KioskPage() {
         body: {
           nome_completo: extraData.nomeCompleto,
           cpf: extraData.cpf,
-          device_secret: DEVICE_SECRET,
+          device_secret: getDeviceSecret(),
           selfie_image: imageData,
         },
       });

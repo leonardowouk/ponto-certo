@@ -86,53 +86,11 @@ serve(async (req) => {
     let deviceId: string | null = device?.id ?? null;
     let deviceUnidade: string = device?.unidade || unidade || 'Demo';
 
-    // 2) Se não achou, mas não existe nenhum dispositivo ativo ainda, cria automaticamente (modo demo)
     if (!deviceId) {
-      const { data: anyActiveDevice, error: anyActiveDeviceError } = await supabase
-        .from('time_devices')
-        .select('id')
-        .eq('ativo', true)
-        .limit(1)
-        .maybeSingle();
-
-      if (anyActiveDeviceError) {
-        console.error('[ponto-validate] Device query error:', anyActiveDeviceError);
-        return new Response(
-          JSON.stringify({ success: false, message: 'Erro ao validar dispositivo' }),
-          { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 500 }
-        );
-      }
-
-      if (!anyActiveDevice) {
-        const autoUnidade = unidade || 'Demo';
-        const { data: createdDevice, error: createDeviceError } = await supabase
-          .from('time_devices')
-          .insert({
-            nome: 'Dispositivo Auto',
-            unidade: autoUnidade,
-            device_secret_hash: deviceSecretHash,
-            ativo: true,
-          })
-          .select('id, unidade')
-          .maybeSingle();
-
-        if (createDeviceError || !createdDevice?.id) {
-          console.error('[ponto-validate] Device create error:', createDeviceError);
-          return new Response(
-            JSON.stringify({ success: false, message: 'Erro ao criar dispositivo' }),
-            { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 500 }
-          );
-        }
-
-        deviceId = createdDevice.id;
-        deviceUnidade = createdDevice.unidade || autoUnidade;
-      } else {
-        // Existem dispositivos cadastrados, mas este secret não é autorizado
-        return new Response(
-          JSON.stringify({ success: false, message: 'Dispositivo não autorizado' }),
-          { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 401 }
-        );
-      }
+      return new Response(
+        JSON.stringify({ success: false, message: 'Dispositivo não autorizado' }),
+        { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 401 }
+      );
     }
 
     // Buscar colaborador pelo cpf_hash

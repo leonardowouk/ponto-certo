@@ -64,16 +64,8 @@ export default function PortalLogin() {
 
   const handleForgotCpfPin = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!forgotCpf || !forgotPin || !newPassword) {
+    if (!forgotCpf || !forgotPin) {
       toast({ title: 'Preencha todos os campos', variant: 'destructive' });
-      return;
-    }
-    if (newPassword.length < 6) {
-      toast({ title: 'Senha deve ter no mínimo 6 caracteres', variant: 'destructive' });
-      return;
-    }
-    if (newPassword !== confirmNewPassword) {
-      toast({ title: 'As senhas não coincidem', variant: 'destructive' });
       return;
     }
     setForgotLoading(true);
@@ -92,7 +84,7 @@ export default function PortalLogin() {
             'Authorization': `Bearer ${anonKey}`,
             'apikey': anonKey,
           },
-          body: JSON.stringify({ cpf_hash: cpfHash, pin: forgotPin, new_password: newPassword }),
+          body: JSON.stringify({ cpf_hash: cpfHash, pin: forgotPin, redirect_to: `${window.location.origin}/portal/reset-password` }),
         }
       );
 
@@ -102,7 +94,7 @@ export default function PortalLogin() {
         return;
       }
 
-      toast({ title: 'Senha redefinida!', description: `${result.employee_name}, faça login com sua nova senha.` });
+      toast({ title: 'Link enviado!', description: `Enviamos um link para ${result.email_masked}. Abra o e-mail para criar a nova senha.` });
       resetForgotState();
     } catch {
       toast({ title: 'Erro de conexão', variant: 'destructive' });
@@ -344,25 +336,11 @@ export default function PortalLogin() {
                         <Input type="password" placeholder="••••" maxLength={6} value={forgotPin} onChange={e => setForgotPin(e.target.value.replace(/\D/g, ''))} className="pl-10" disabled={forgotLoading} />
                       </div>
                     </div>
-                    <div className="space-y-2">
-                      <Label>Nova senha</Label>
-                      <div className="relative">
-                        <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                        <Input type="password" placeholder="Mínimo 6 caracteres" value={newPassword} onChange={e => setNewPassword(e.target.value)} className="pl-10" disabled={forgotLoading} />
-                      </div>
-                    </div>
-                    <div className="space-y-2">
-                      <Label>Confirmar nova senha</Label>
-                      <div className="relative">
-                        <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                        <Input type="password" placeholder="Repita a senha" value={confirmNewPassword} onChange={e => setConfirmNewPassword(e.target.value)} className="pl-10" disabled={forgotLoading} />
-                      </div>
-                    </div>
                     <div className="flex gap-2">
                       <Button type="button" variant="outline" className="flex-1" onClick={resetForgotState} disabled={forgotLoading}>Cancelar</Button>
                       <Button type="submit" className="flex-1" disabled={forgotLoading}>
                         {forgotLoading && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
-                        Redefinir
+                        Enviar link
                       </Button>
                     </div>
                   </form>
