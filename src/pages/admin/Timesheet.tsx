@@ -136,8 +136,8 @@ export default function TimesheetPage() {
       // Buscar batidas para cada timesheet
       const enrichedData = await Promise.all(
         (data || []).map(async (ts: { id: string; employee_id: string; work_date: string; first_punch_at: string | null; last_punch_at: string | null; worked_minutes: number; break_minutes: number; expected_minutes: number; balance_minutes: number; status: string; employees: { nome: string } }) => {
-          const startOfDay = new Date(ts.work_date);
-          const endOfDay = new Date(ts.work_date);
+          const startOfDay = new Date(`${ts.work_date}T00:00:00-03:00`);
+          const endOfDay = new Date(`${ts.work_date}T00:00:00-03:00`);
           endOfDay.setDate(endOfDay.getDate() + 1);
 
           const { data: punches } = await supabase
@@ -199,7 +199,7 @@ export default function TimesheetPage() {
   const exportCSV = () => {
     const headers = ['Data', 'Colaborador', 'Primeira Batida', 'Última Batida', 'Trabalhado', 'Intervalo', 'Esperado', 'Saldo', 'Status'];
     const rows = timesheets.map(ts => [
-      new Date(ts.work_date).toLocaleDateString('pt-BR'),
+      new Date(`${ts.work_date}T12:00:00`).toLocaleDateString('pt-BR'),
       ts.employee_name,
       formatTime(ts.first_punch_at),
       formatTime(ts.last_punch_at),
@@ -292,7 +292,7 @@ export default function TimesheetPage() {
                       timesheets.map((ts) => (
                         <TableRow key={ts.id}>
                           <TableCell className="font-medium">
-                            {new Date(ts.work_date).toLocaleDateString('pt-BR', {
+                            {new Date(`${ts.work_date}T12:00:00`).toLocaleDateString('pt-BR', {
                               weekday: 'short',
                               day: '2-digit',
                               month: '2-digit',
