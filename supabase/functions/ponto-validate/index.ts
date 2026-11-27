@@ -65,31 +65,26 @@ serve(async (req) => {
 
     console.log(`[ponto-validate] Action: ${action}`);
 
-    // Resolver dispositivo (garante device_id não-nulo ao inserir em time_punches)
-    if (!device_secret || typeof device_secret !== 'string') {
-      return new Response(
-        JSON.stringify({ success: false, message: 'Dispositivo inválido' }),
-        { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 400 }
-      );
+    // Acesso pelo celular de cada colaborador: o código de dispositivo é opcional.
+    // Se vier um código válido, usa aquele dispositivo; senão usa o primeiro dispositivo ativo.
+    let device: { id: string; unidade: string | null } | null = null;
+    if (device_secret && typeof device_secret === 'string') {
+      const deviceSecretHash = await sha256Hex(device_secret);
+      const { data } = await supabase.from('time_devices').select('id, unidade')
+        .eq('ativo', true).eq('device_secret_hash', deviceSecretHash).maybeSingle();
+      device = data;
     }
-
-    const deviceSecretHash = await sha256Hex(device_secret);
-
-    // 1) Tenta encontrar dispositivo ativo com esse secret
-    const { data: device } = await supabase
-      .from('time_devices')
-      .select('id, nome, unidade, ativo')
-      .eq('ativo', true)
-      .eq('device_secret_hash', deviceSecretHash)
-      .maybeSingle();
-
-    let deviceId: string | null = device?.id ?? null;
-    let deviceUnidade: string = device?.unidade || unidade || 'Demo';
-
+    if (!device) {
+      const { data } = await supabase.from('time_devices').select('id, unidade')
+        .eq('ativo', true).order('created_at', { ascending: true }).limit(1).maybeSingle();
+      device = data;
+    }
+    const deviceId: string | null = device?.id ?? null;
+    const deviceUnidade: string = device?.unidade || unidade || 'Matriz';
     if (!deviceId) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Dispositivo não autorizado' }),
-        { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 401 }
+        JSON.stringify({ success: false, message: 'Nenhum dispositivo ativo configurado' }),
+        { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 500 }
       );
     }
 

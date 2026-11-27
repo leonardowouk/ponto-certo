@@ -41,7 +41,6 @@ const getDeviceSecret = () => localStorage.getItem(DEVICE_SECRET_KEY) || '';
 const checkDeviceRevoked = (msg?: string) => {
   if (msg === 'Dispositivo não autorizado' || msg === 'Dispositivo inválido') {
     localStorage.removeItem(DEVICE_SECRET_KEY);
-    window.location.reload();
   }
 };
 const UNIDADE = 'Matriz';
@@ -58,8 +57,6 @@ const stepToNumber: Record<Step, number> = {
 };
 
 export default function KioskPage() {
-  const [deviceReady, setDeviceReady] = useState(() => !!getDeviceSecret());
-  if (!deviceReady) return <KioskDeviceSetup onDone={() => setDeviceReady(true)} />;
   return <KioskMain />;
 }
 
