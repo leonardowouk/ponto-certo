@@ -1,5 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { requireInternalCaller } from '../_shared/internalAuth.ts';
+import { getCallerScope, unauthorized } from '../_shared/internalAuth.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -36,8 +36,8 @@ Deno.serve(async (req) => {
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
     );
 
-    const denied = await requireInternalCaller(req, supabase, corsHeaders);
-    if (denied) return denied;
+    const scope = await getCallerScope(req, supabase);
+    if (!scope) return unauthorized(corsHeaders);
 
     const now = new Date();
     const brNow = new Date(now.getTime() - 3 * 60 * 60 * 1000);
@@ -46,11 +46,16 @@ Deno.serve(async (req) => {
     const nowMinutes = brNow.getUTCHours() * 60 + brNow.getUTCMinutes();
 
     // Schedules that have a configured reminder
-    const { data: agendamentos } = await supabase
+    let agQuery = supabase
       .from('checklist_agendamentos')
       .select('id, company_id, checklist_id, hora, weekly_days, lembrete_apos_minutos, checklists!inner(nome, ativo)')
       .eq('ativo', true)
-      .not('lembrete_apos_minutos', 'is', null);
+      .not('lembrete_apos_minutos', 'is', null)
+    if (!scope.internal) {
+      if (!scope.companyIds.length) return unauthorized(corsHeaders, 403);
+      agQuery = agQuery.in('company_id', scope.companyIds);
+    }
+    const { data: agendamentos } = await agQuery;
 
     if (!agendamentos?.length) {
       return new Response(JSON.stringify({ ok: true, sent: 0, reason: 'no schedules with reminder' }), {
@@ -108,7 +113,8 @@ Deno.serve(async (req) => {
         await supabase
           .from('checklist_execucoes')
           .update({ lembrete_enviado_em: new Date().toISOString() })
-          .eq('id', e.id);
+          .eq('id', e.id)
+          .eq('company_id', ag.company_id);
 
         sent++;
         results.push({ exec: e.id, employee: emp.id, ok });

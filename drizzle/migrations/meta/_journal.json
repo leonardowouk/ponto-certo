@@ -22,6 +22,13 @@
       "when": 1790082281898,
       "tag": "0002_internal_job_secret_and_audit_policy",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1795782357134,
+      "tag": "0003_security_scope_hardening",
+      "breakpoints": true
     }
   ]
 }

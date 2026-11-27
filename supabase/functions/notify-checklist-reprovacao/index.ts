@@ -1,5 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { requireInternalCaller } from '../_shared/internalAuth.ts';
+import { getCallerScope, canAccessCompany, unauthorized } from '../_shared/internalAuth.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -38,8 +38,8 @@ Deno.serve(async (req) => {
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
     );
 
-    const denied = await requireInternalCaller(req, supabase, corsHeaders);
-    if (denied) return denied;
+    const scope = await getCallerScope(req, supabase);
+    if (!scope) return unauthorized(corsHeaders);
 
     const { resposta_id } = await req.json();
     if (!resposta_id) {
@@ -68,6 +68,7 @@ Deno.serve(async (req) => {
     }
 
     const exec: any = r.checklist_execucoes;
+    if (!canAccessCompany(scope, exec?.company_id)) return unauthorized(corsHeaders, 403);
     const companyId = exec?.company_id;
     if (!companyId) {
       return new Response(JSON.stringify({ ok: false, error: 'no company' }), {

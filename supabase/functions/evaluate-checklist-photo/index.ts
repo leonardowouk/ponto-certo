@@ -1,6 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { encodeBase64 } from 'https://deno.land/std@0.224.0/encoding/base64.ts';
-import { requireInternalCaller, getInternalSecret } from '../_shared/internalAuth.ts';
+import { getCallerScope, canAccessCompany, unauthorized, getInternalSecret } from '../_shared/internalAuth.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -16,11 +16,21 @@ Deno.serve(async (req) => {
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
     );
 
-    const denied = await requireInternalCaller(req, supabase, corsHeaders);
-    if (denied) return denied;
+    const scope = await getCallerScope(req, supabase);
+    if (!scope) return unauthorized(corsHeaders);
 
     const { resposta_id } = await req.json();
-    if (!resposta_id) throw new Error('resposta_id é obrigatório');
+    if (!resposta_id || typeof resposta_id !== 'string') throw new Error('resposta_id é obrigatório');
+
+    // Bind the response to a company the caller can access
+    const { data: owner } = await supabase
+      .from('checklist_respostas')
+      .select('id, checklist_execucoes!inner(company_id)')
+      .eq('id', resposta_id)
+      .maybeSingle();
+    if (!owner || !canAccessCompany(scope, (owner as any).checklist_execucoes?.company_id)) {
+      return unauthorized(corsHeaders, 403);
+    }
     const LOVABLE_API_KEY = Deno.env.get('LOVABLE_API_KEY');
     if (!LOVABLE_API_KEY) throw new Error('LOVABLE_API_KEY não configurado');
 
@@ -39,7 +49,7 @@ Deno.serve(async (req) => {
     const fetchAsB64 = async (path: string) => {
       const { data: signed } = await supabase.storage
         .from('checklist_fotos')
-        .createSignedUrl(path, 600);
+        .createSignedUrl(path, 60);
       if (!signed?.signedUrl) throw new Error('Não foi possível assinar URL: ' + path);
       const r = await fetch(signed.signedUrl);
       if (!r.ok) throw new Error('Falha ao baixar imagem: ' + path);

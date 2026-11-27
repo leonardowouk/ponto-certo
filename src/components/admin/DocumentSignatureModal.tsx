@@ -36,7 +36,7 @@ export function DocumentSignatureModal({ open, onClose, documentId, employeeId, 
   const [uploadingSelfie, setUploadingSelfie] = useState(false);
 
   const handleViewDocument = async () => {
-    const { data } = await supabase.storage.from('documentos').createSignedUrl(fileUrl, 300);
+    const { data } = await supabase.storage.from('documentos').createSignedUrl(fileUrl, 60);
     if (data?.signedUrl) window.open(data.signedUrl, '_blank');
   };
 

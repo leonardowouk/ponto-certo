@@ -73,7 +73,7 @@ export function PunchDetailsModal({
           
           const { data: signedData } = await supabase.storage
             .from('selfies_ponto')
-            .createSignedUrl(filePath, 60 * 5); // 5 minutes
+            .createSignedUrl(filePath, 60);
 
           if (signedData?.signedUrl) {
             urls[punch.id] = signedData.signedUrl;

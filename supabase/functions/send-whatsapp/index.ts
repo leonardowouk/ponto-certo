@@ -236,8 +236,14 @@ Deno.serve(async (req) => {
     // Notify certificate received (to RH)
     if (action === 'notify_certificate') {
       const refDate = body.ref_date || '';
-      const rhPhone = body.rh_phone;
-
+      // Recipient must be a registered employee of this same company (never a free phone number)
+      const rhEmployeeId = body.rh_employee_id;
+      if (typeof rhEmployeeId !== 'string' || !rhEmployeeId) {
+        throw new Error('rh_employee_id é obrigatório');
+      }
+      const rhEmp = await loadCompanyEmployee(supabaseAdmin, company_id, rhEmployeeId);
+      if (!rhEmp) throw new Error('Destinatário não encontrado nesta empresa');
+      const rhPhone = rhEmp.telefone;
       if (!isValidPhone(rhPhone)) {
         return new Response(JSON.stringify({ success: false, error: 'Telefone do RH inválido' }), {
           headers: { ...corsHeaders, 'Content-Type': 'application/json' },

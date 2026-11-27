@@ -49,7 +49,7 @@ export default function ChecklistEditor() {
 
   const loadFotoPreview = async (path: string | null) => {
     if (!path) { setFotoPreviewUrl(null); return; }
-    const { data } = await supabase.storage.from('checklist_fotos').createSignedUrl(path, 600);
+    const { data } = await supabase.storage.from('checklist_fotos').createSignedUrl(path, 60);
     setFotoPreviewUrl(data?.signedUrl || null);
   };
 

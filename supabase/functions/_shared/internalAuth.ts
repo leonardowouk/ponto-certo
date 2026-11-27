@@ -56,3 +56,35 @@ export async function requireInternalCaller(
     headers: { ...corsHeaders, 'Content-Type': 'application/json' },
   });
 }
+
+export type CallerScope = { internal: true } | { internal: false; userId: string; companyIds: string[] };
+
+/**
+ * Identifies the caller: internal job (all companies) or admin/RH user limited
+ * to the companies they can access. Returns null when not authorized.
+ */
+export async function getCallerScope(req: Request, supabase: Client): Promise<CallerScope | null> {
+  if (await hasInternalSecret(req, supabase)) return { internal: true };
+  const authHeader = req.headers.get('Authorization') || '';
+  if (!authHeader.startsWith('Bearer ')) return null;
+  const { data, error } = await supabase.auth.getUser(authHeader.slice(7));
+  if (error || !data?.user) return null;
+  const userId = data.user.id;
+  const { data: ok } = await supabase.rpc('is_admin_or_rh', { _user_id: userId });
+  if (!ok) return null;
+  const { data: ids } = await supabase.rpc('get_user_company_ids', { _user_id: userId });
+  const companyIds = (ids || []).map((r: any) => (typeof r === 'string' ? r : r.get_user_company_ids ?? r.id)).filter(Boolean);
+  return { internal: false, userId, companyIds };
+}
+
+export function canAccessCompany(scope: CallerScope, companyId: string | null | undefined): boolean {
+  if (scope.internal) return true;
+  return !!companyId && scope.companyIds.includes(companyId);
+}
+
+export function unauthorized(corsHeaders: Record<string, string>, status = 401): Response {
+  return new Response(JSON.stringify({ ok: false, error: 'Não autorizado' }), {
+    status,
+    headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+  });
+}

@@ -99,7 +99,7 @@ Deno.serve(async (req) => {
     const supabase = createClient(supabaseUrl, serviceKey);
 
     const body = await req.json();
-    console.log('zapi-webhook received:', JSON.stringify(body).slice(0, 500));
+    console.log('zapi-webhook received event');
 
     // Z-API webhook payload (received message)
     const fromMe = body.fromMe === true;
@@ -150,7 +150,7 @@ Deno.serve(async (req) => {
       }
     }
     if (!integration) {
-      console.warn('No integration found for instance', instanceId, 'phone', phone);
+      console.warn('No integration found for instance');
       return new Response('ok', { headers: corsHeaders });
     }
 
@@ -179,7 +179,7 @@ Deno.serve(async (req) => {
       .maybeSingle();
 
     if (!employee) {
-      console.warn('employee not found for incoming message', { phone, company_id: integration.company_id });
+      console.warn('employee not found for incoming message', { company_id: integration.company_id });
       return new Response('ok', { headers: corsHeaders });
     }
 

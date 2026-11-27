@@ -281,6 +281,7 @@ function KioskMain() {
       const { data, error } = await supabase.functions.invoke('ponto-validate', {
         body: {
           cpf_hash: cpfHash,
+          pin: validatedPin,
           device_secret: getDeviceSecret(),
           unidade: UNIDADE,
           selfie_image: imageData,

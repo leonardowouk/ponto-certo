@@ -1,5 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { requireInternalCaller } from '../_shared/internalAuth.ts';
+import { getCallerScope, unauthorized } from '../_shared/internalAuth.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -50,8 +50,8 @@ Deno.serve(async (req) => {
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
     );
 
-    const denied = await requireInternalCaller(req, supabase, corsHeaders);
-    if (denied) return denied;
+    const scope = await getCallerScope(req, supabase);
+    if (!scope) return unauthorized(corsHeaders);
 
     // Brazil time (UTC-3)
     const now = new Date();
@@ -63,10 +63,15 @@ Deno.serve(async (req) => {
     const nowMinutes = brNow.getUTCHours() * 60 + brNow.getUTCMinutes();
 
     // Load active schedules
-    const { data: agendamentos } = await supabase
+    let agQuery = supabase
       .from('checklist_agendamentos')
       .select('id, company_id, checklist_id, hora, weekly_days, ativo, checklists!inner(nome, ativo)')
-      .eq('ativo', true);
+      .eq('ativo', true)
+    if (!scope.internal) {
+      if (!scope.companyIds.length) return unauthorized(corsHeaders, 403);
+      agQuery = agQuery.in('company_id', scope.companyIds);
+    }
+    const { data: agendamentos } = await agQuery;
 
     if (!agendamentos?.length) {
       return new Response(JSON.stringify({ ok: true, dispatched: 0, reason: 'no schedules' }), {

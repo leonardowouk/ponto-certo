@@ -85,7 +85,7 @@ export default function ChecklistRevisao() {
           const cleanPath = path.replace(/^checklist_fotos\//, '');
           const { data: signed } = await supabase.storage
             .from('checklist_fotos')
-            .createSignedUrl(cleanPath, 3600);
+            .createSignedUrl(cleanPath, 60);
           if (signed?.signedUrl) urls[r.id] = signed.signedUrl;
         })
     );

@@ -16,7 +16,7 @@ import { ClipboardCheck, Loader2, Eye, ShieldCheck, Camera } from 'lucide-react'
 function SelfieEvidence({ selfieUrl }: { selfieUrl: string }) {
   const [imgSrc, setImgSrc] = useState<string | null>(null);
   useEffect(() => {
-    supabase.storage.from('selfies_assinatura').createSignedUrl(selfieUrl, 300).then(({ data }) => {
+    supabase.storage.from('selfies_assinatura').createSignedUrl(selfieUrl, 60).then(({ data }) => {
       if (data?.signedUrl) setImgSrc(data.signedUrl);
     });
   }, [selfieUrl]);

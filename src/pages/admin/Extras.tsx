@@ -137,7 +137,7 @@ export default function Extras() {
 
     let cancelled = false;
     Promise.all(paths.map(async ({ key, bucket, path }) => {
-      const { data } = await supabase.storage.from(bucket).createSignedUrl(cleanStoragePath(path, bucket), 3600);
+      const { data } = await supabase.storage.from(bucket).createSignedUrl(cleanStoragePath(path, bucket), 60);
       return [key, data?.signedUrl || ''] as const;
     })).then((entries) => {
       if (!cancelled) setSignedUrls(Object.fromEntries(entries.filter(([, url]) => !!url)));

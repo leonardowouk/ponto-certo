@@ -153,7 +153,7 @@ export default function Documents() {
   };
 
   const handleViewFile = async (fileUrl: string) => {
-    const { data } = await supabase.storage.from('documentos').createSignedUrl(fileUrl, 300);
+    const { data } = await supabase.storage.from('documentos').createSignedUrl(fileUrl, 60);
     if (data?.signedUrl) {
       window.open(data.signedUrl, '_blank');
     }

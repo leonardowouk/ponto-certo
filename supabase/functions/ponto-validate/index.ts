@@ -217,6 +217,13 @@ serve(async (req) => {
 
     // ACTION: PUNCH (registrar ponto)
     if (action === 'punch') {
+      // PIN is mandatory for every punch
+      if (typeof pin !== 'string' || !(await verifyPin(pin, employee.pin_hash))) {
+        return new Response(
+          JSON.stringify({ success: false, message: 'PIN incorreto' }),
+          { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      }
       // Verificar cooldown (3 minutos)
       const threeMinutesAgo = new Date(Date.now() - 3 * 60 * 1000);
       const { data: recentPunch } = await supabase
@@ -350,19 +357,13 @@ serve(async (req) => {
       // Require PIN verification (same as validate) to prevent auth bypass
       const pinValid = await verifyPin(pin, employee.pin_hash);
       if (!pinValid) {
-        const newAttempts = (employee.failed_attempts || 0) + 1;
-        const updateData: Record<string, unknown> = { failed_attempts: newAttempts };
-        if (newAttempts >= 5) {
-          updateData.locked_until = new Date(Date.now() + 2 * 60 * 1000).toISOString();
-        }
-        await supabase.from('employees').update(updateData).eq('id', employee.id);
+        // Do not change the employee's lock state from this unauthenticated path
         await supabase.from('login_attempts').insert({ cpf_hash, device_id: deviceId, success: false });
         return new Response(
-          JSON.stringify({ success: false, message: newAttempts >= 5 ? 'Muitas tentativas. Conta bloqueada por 2 minutos.' : 'PIN incorreto' }),
+          JSON.stringify({ success: false, message: 'PIN incorreto' }),
           { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
         );
       }
-      await supabase.from('employees').update({ failed_attempts: 0, locked_until: null }).eq('id', employee.id);
       await supabase.from('login_attempts').insert({ cpf_hash, device_id: deviceId, success: true });
 
       if (!employee.email) {
