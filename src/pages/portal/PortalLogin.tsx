@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -235,6 +235,12 @@ export default function PortalLogin() {
                 >
                   Esqueci minha senha
                 </button>
+                <Link
+                  to="/recuperar-acesso"
+                  className="block w-full text-center text-sm text-muted-foreground hover:text-primary transition-colors"
+                >
+                  Recuperar com CPF e data de nascimento
+                </Link>
               </form>
             </TabsContent>
 
@@ -273,6 +279,12 @@ export default function PortalLogin() {
                   {loading && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
                   Criar Conta
                 </Button>
+                <Link
+                  to="/recuperar-acesso"
+                  className="block w-full text-center text-sm text-muted-foreground hover:text-primary transition-colors"
+                >
+                  Esqueci meu PIN
+                </Link>
               </form>
             </TabsContent>
           </Tabs>
@@ -321,7 +333,7 @@ export default function PortalLogin() {
 
                 <TabsContent value="cpfpin">
                   <form onSubmit={handleForgotCpfPin} className="space-y-4">
-                    <p className="text-sm text-muted-foreground">Informe seu CPF e PIN para redefinir a senha imediatamente.</p>
+                    <p className="text-sm text-muted-foreground">Informe seu CPF e PIN. Enviaremos um link para o e-mail da sua conta.</p>
                     <div className="space-y-2">
                       <Label>CPF</Label>
                       <div className="relative">

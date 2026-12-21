@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { KioskLayout } from '@/components/kiosk/KioskLayout';
 import { CPFInput } from '@/components/kiosk/CPFInput';
 import { PINInput } from '@/components/kiosk/PINInput';
@@ -14,7 +14,7 @@ import { useInactivityTimeout } from '@/hooks/useInactivityTimeout';
 import { useOnlineStatus } from '@/hooks/useOnlineStatus';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
-import { Loader2, UserPlus } from 'lucide-react';
+import { KeyRound, Loader2, UserPlus } from 'lucide-react';
 
 type Step = 'cpf' | 'pin' | 'confirm' | 'selfie' | 'extra_form' | 'extra_selfie' | 'success';
 
@@ -424,6 +424,20 @@ function KioskMain() {
         >
           <UserPlus className="w-4 h-4 mr-2" />
           Registro Extra
+        </Button>
+      )}
+
+      {(step === 'cpf' || step === 'pin') && (
+        <Button
+          asChild
+          variant="ghost"
+          size="sm"
+          className="fixed right-4 bottom-4 z-10 text-primary-foreground/70 hover:text-primary-foreground hover:bg-primary-foreground/10"
+        >
+          <Link to="/recuperar-acesso">
+            <KeyRound className="w-4 h-4 mr-2" />
+            Esqueci meu PIN
+          </Link>
         </Button>
       )}
 

@@ -663,7 +663,14 @@ export default function EmployeesPage() {
                   ) : (
                     filteredEmployees.map((employee) => (
                       <TableRow key={employee.id}>
-                        <TableCell className="font-medium">{employee.nome}</TableCell>
+                        <TableCell className="font-medium">
+                          {employee.nome}
+                          {employee.ativo && !employee.data_nascimento && (
+                            <Badge variant="outline" className="ml-2 font-normal text-muted-foreground">
+                              Sem data de nascimento
+                            </Badge>
+                          )}
+                        </TableCell>
                         <TableCell>{employee.matricula || '-'}</TableCell>
                         <TableCell>{employee.cargo || '-'}</TableCell>
                         <TableCell>{employee.sectors?.nome || employee.setor || '-'}</TableCell>
