@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
-import { Clock, Tablet, Shield, Users } from 'lucide-react';
+import { Clock, Tablet, Shield, Users, UserRound } from 'lucide-react';
 
 export default function Index() {
   return (
@@ -61,11 +61,21 @@ export default function Index() {
               Modo Quiosque
             </Button>
           </Link>
+          <Link to="/portal/login">
+            <Button
+              size="lg"
+              variant="outline"
+              className="w-full sm:w-auto h-14 px-8 text-lg bg-transparent border-white/50 text-primary-foreground hover:bg-white/10 hover:text-primary-foreground"
+            >
+              <UserRound className="w-5 h-5 mr-2" />
+              Portal do Colaborador
+            </Button>
+          </Link>
           <Link to="/auth">
             <Button 
               size="lg" 
               variant="outline"
-              className="w-full sm:w-auto h-14 px-8 text-lg border-white/50 text-primary-foreground hover:bg-white/10"
+              className="w-full sm:w-auto h-14 px-8 text-lg bg-transparent border-white/50 text-primary-foreground hover:bg-white/10 hover:text-primary-foreground"
             >
               <Users className="w-5 h-5 mr-2" />
               Painel Admin
